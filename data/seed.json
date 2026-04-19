@@ -1,0 +1,148 @@
+{
+  "appName": "TimeOff Portal",
+  "currentYear": 2026,
+  "users": [
+    {
+      "id": "u-100",
+      "name": "Amy Xiong",
+      "email": "amy.xiong@timeoff-portal.demo",
+      "role": "employee",
+      "team": "Operations",
+      "title": "Operations Coordinator",
+      "managerId": "u-200",
+      "passwordSalt": "03c19a95cfa7077c6c2fd5025d8583a9",
+      "passwordHash": "3fe58bd11a49e8f72a9a3a7d25b1fc7240fd4f52bd8c39965047b997c57112cff0ae88608cd12e926cc62f492fe86bca1059a0c330f502d41c441e50a1d0b162"
+    },
+    {
+      "id": "u-101",
+      "name": "Shawn Xiong",
+      "email": "shawn.xiong@timeoff-portal.demo",
+      "role": "employee",
+      "team": "Operations",
+      "title": "Operations Specialist",
+      "managerId": "u-200",
+      "passwordSalt": "2954a823c7d5fe255d20e960a0d97e10",
+      "passwordHash": "2bee45a55f860dcbbc257af45d7e93c2bf74d6f143c8d77c8417f2f9273b8786a9aa971b175f522018067f0038c32be3e121723657bd258a54ce70d743c335d3"
+    },
+    {
+      "id": "u-200",
+      "name": "Alice Wu",
+      "email": "alice.wu@timeoff-portal.demo",
+      "role": "manager",
+      "team": "Operations",
+      "title": "Operations Manager",
+      "managerId": "u-300",
+      "passwordSalt": "7f84380af607e8fce6c1a9648d2865a3",
+      "passwordHash": "877524f2b4c1cac55ece27430b0c0bfdc0fee37576bbfd5bda9004db7283fa9bc810a57995b95106ae9f779318cdba11a816dedc35aebc691cb869a79bce5d83"
+    },
+    {
+      "id": "u-300",
+      "name": "Steven Xiong",
+      "email": "steven.xiong@timeoff-portal.demo",
+      "role": "admin",
+      "team": "People Operations",
+      "title": "HR Administrator",
+      "managerId": null,
+      "passwordSalt": "0353299ac21ded47821b1418f6d2bc79",
+      "passwordHash": "a480345449c39a32488e8a9a45726fd538a532cfbeab04281fe1552f0e2f945eee63161042663d8ff3841757a627d12fde43443c27004b4303e20df56904db30"
+    }
+  ],
+  "requestTypes": [
+    {
+      "id": "vacation",
+      "name": "Vacation",
+      "annualAllowanceDays": 20,
+      "accent": "#ff7a59"
+    },
+    {
+      "id": "sick",
+      "name": "Sick Leave",
+      "annualAllowanceDays": 10,
+      "accent": "#4a8cff"
+    },
+    {
+      "id": "personal",
+      "name": "Personal Day",
+      "annualAllowanceDays": 4,
+      "accent": "#23b38a"
+    },
+    {
+      "id": "unpaid",
+      "name": "Unpaid Leave",
+      "annualAllowanceDays": null,
+      "accent": "#8d6efc"
+    }
+  ],
+  "requests": [
+    {
+      "id": "REQ-1001",
+      "userId": "u-100",
+      "managerId": "u-200",
+      "typeId": "vacation",
+      "startDate": "2026-05-11",
+      "endDate": "2026-05-15",
+      "days": 5,
+      "note": "Family trip already booked and coverage is mapped out.",
+      "status": "approved",
+      "createdAt": "2026-03-04T18:20:00.000Z",
+      "decidedAt": "2026-03-05T16:00:00.000Z",
+      "decisionNote": "Approved. Please post your handoff checklist in the ops channel."
+    },
+    {
+      "id": "REQ-1002",
+      "userId": "u-101",
+      "managerId": "u-200",
+      "typeId": "personal",
+      "startDate": "2026-04-24",
+      "endDate": "2026-04-24",
+      "days": 1,
+      "note": "Need the afternoon free for appointments.",
+      "status": "pending",
+      "createdAt": "2026-04-16T14:15:00.000Z",
+      "decidedAt": null,
+      "decisionNote": ""
+    },
+    {
+      "id": "REQ-1003",
+      "userId": "u-100",
+      "managerId": "u-200",
+      "typeId": "sick",
+      "startDate": "2026-02-12",
+      "endDate": "2026-02-13",
+      "days": 2,
+      "note": "Out sick and recovering from a flu.",
+      "status": "approved",
+      "createdAt": "2026-02-12T15:00:00.000Z",
+      "decidedAt": "2026-02-12T17:45:00.000Z",
+      "decisionNote": "Take care and rest up. We have coverage handled."
+    },
+    {
+      "id": "REQ-1004",
+      "userId": "u-200",
+      "managerId": "u-300",
+      "typeId": "vacation",
+      "startDate": "2026-06-22",
+      "endDate": "2026-06-26",
+      "days": 5,
+      "note": "Summer break with the family.",
+      "status": "pending",
+      "createdAt": "2026-04-12T12:35:00.000Z",
+      "decidedAt": null,
+      "decisionNote": ""
+    },
+    {
+      "id": "REQ-1005",
+      "userId": "u-101",
+      "managerId": "u-200",
+      "typeId": "vacation",
+      "startDate": "2026-07-06",
+      "endDate": "2026-07-10",
+      "days": 5,
+      "note": "Trip that overlaps our summer staffing window.",
+      "status": "denied",
+      "createdAt": "2026-03-15T11:10:00.000Z",
+      "decidedAt": "2026-03-17T19:30:00.000Z",
+      "decisionNote": "This overlaps with our summer staffing peak. Please resubmit with different dates."
+    }
+  ]
+}
