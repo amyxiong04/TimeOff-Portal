@@ -66,7 +66,13 @@ function roleLabel(role) {
 }
 
 function formatDays(days) {
-  return `${days} day${days === 1 ? "" : "s"}`;
+  const value = Number.isInteger(days) ? days : Number(days).toFixed(1).replace(/\.0$/, "");
+  return `${value} day${Number(days) === 1 ? "" : "s"}`;
+}
+
+function formatHours(hours) {
+  const value = Number.isInteger(hours) ? hours : Number(hours).toFixed(1).replace(/\.0$/, "");
+  return `${value} hour${Number(hours) === 1 ? "" : "s"}`;
 }
 
 function formatWindow(startDate, endDate) {
@@ -153,6 +159,22 @@ function formatBusinessDayLabel(dateValue) {
     month: "short",
     day: "numeric"
   }).format(new Date(`${dateValue}T00:00:00`));
+}
+
+function dayHoursLabel(hoursPerDay) {
+  const value = Number.isInteger(hoursPerDay)
+    ? hoursPerDay
+    : Number(hoursPerDay).toFixed(1).replace(/\.0$/, "");
+  return `${value}h`;
+}
+
+function formatDateTimeInput(value) {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  const hours = String(value.getHours()).padStart(2, "0");
+  const minutes = String(value.getMinutes()).padStart(2, "0");
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
 function Flash({ flash }) {
@@ -674,7 +696,12 @@ function Stats({ summary }) {
   const stats = [
     { label: "Requests", value: summary.stats.totalRequests, icon: <DashboardIcon />, tone: "cyan" },
     { label: "Pending", value: summary.stats.pendingRequests, icon: <ClockIcon />, tone: "amber" },
-    { label: "Approved days", value: summary.stats.approvedDays, icon: <CheckCircledIcon />, tone: "jade" },
+    {
+      label: "Approved hours",
+      value: formatHours(summary.stats.approvedHours),
+      icon: <CheckCircledIcon />,
+      tone: "jade"
+    },
     { label: "Waiting for me", value: summary.stats.waitingForMe, icon: <PersonIcon />, tone: "violet" }
   ];
 
@@ -737,13 +764,14 @@ function Balances({ balances }) {
 function RequestForm({ currentUser, requestTypes, onSubmit }) {
   const defaultStart = new Date();
   defaultStart.setDate(defaultStart.getDate() + 7);
+  defaultStart.setHours(9, 0, 0, 0);
   const defaultEnd = new Date(defaultStart);
-  const toInputDate = (value) => value.toISOString().slice(0, 10);
+  defaultEnd.setHours(17, 0, 0, 0);
 
   const [form, setForm] = useState({
     typeId: requestTypes[0]?.id || "",
-    startDate: toInputDate(defaultStart),
-    endDate: toInputDate(defaultEnd),
+    startDateTime: formatDateTimeInput(defaultStart),
+    endDateTime: formatDateTimeInput(defaultEnd),
     note: ""
   });
 
@@ -759,8 +787,8 @@ function RequestForm({ currentUser, requestTypes, onSubmit }) {
   const resetForm = () => {
     setForm({
       typeId: requestTypes[0]?.id || "",
-      startDate: toInputDate(defaultStart),
-      endDate: toInputDate(defaultEnd),
+      startDateTime: formatDateTimeInput(defaultStart),
+      endDateTime: formatDateTimeInput(defaultEnd),
       note: ""
     });
   };
@@ -807,36 +835,36 @@ function RequestForm({ currentUser, requestTypes, onSubmit }) {
               </Select.Root>
             </div>
             <div className="field">
-              <Text as="label" size="2" weight="medium" htmlFor="startDate">
+              <Text as="label" size="2" weight="medium" htmlFor="startDateTime">
                 Start
               </Text>
               <TextField.Root
-                id="startDate"
-                type="date"
+                id="startDateTime"
+                type="datetime-local"
                 size="3"
-                value={form.startDate}
+                value={form.startDateTime}
                 onChange={(event) =>
                   setForm((current) => ({
                     ...current,
-                    startDate: event.target.value
+                    startDateTime: event.target.value
                   }))
                 }
                 required
               />
             </div>
             <div className="field">
-              <Text as="label" size="2" weight="medium" htmlFor="endDate">
+              <Text as="label" size="2" weight="medium" htmlFor="endDateTime">
                 End
               </Text>
               <TextField.Root
-                id="endDate"
-                type="date"
+                id="endDateTime"
+                type="datetime-local"
                 size="3"
-                value={form.endDate}
+                value={form.endDateTime}
                 onChange={(event) =>
                   setForm((current) => ({
                     ...current,
-                    endDate: event.target.value
+                    endDateTime: event.target.value
                   }))
                 }
                 required
@@ -858,6 +886,9 @@ function RequestForm({ currentUser, requestTypes, onSubmit }) {
                 }
                 placeholder="Share coverage notes or context."
               />
+              <Text size="1" color="gray">
+                Pick the date and time range. Same-day partial time off works here too.
+              </Text>
             </div>
           </div>
           <Flex gap="2" wrap="wrap">
@@ -973,6 +1004,9 @@ function RequestList({ title, requests, emptyLabel, withDecision, onDecision, cu
                   <Flex gap="3" wrap="wrap">
                     <Text size="1" color="gray">
                       Submitted {request.createdLabel}
+                    </Text>
+                    <Text size="1" color="gray">
+                      {request.dailyTimeLabel}
                     </Text>
                     {!withDecision ? (
                       <Text size="1" color="gray">
@@ -1128,7 +1162,9 @@ function TeamTimeline({ requests, currentYear }) {
                     {listBusinessDays(request.startDate, request.endDate).map((day) => (
                       <div key={`${request.id}-${day}`} className="timeline-day-item">
                         <CalendarIcon />
-                        <Text size="1">{formatBusinessDayLabel(day)}</Text>
+                        <Text size="1">
+                          {formatBusinessDayLabel(day)} / {dayHoursLabel(request.hoursPerDay)} / {request.dailyTimeLabel}
+                        </Text>
                       </div>
                     ))}
                   </div>

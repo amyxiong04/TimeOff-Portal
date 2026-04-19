@@ -13,6 +13,7 @@ const SESSION_COOKIE = "timeoff_portal_session";
 const HASH_ITERATIONS = 100000;
 const HASH_KEY_LENGTH = 64;
 const HASH_DIGEST = "sha512";
+const HOURS_PER_DAY = 8;
 const sessions = new Map();
 const APP_ROUTES = new Set(["/", "/login", "/signup", "/dashboard"]);
 
@@ -166,6 +167,59 @@ function parseIsoDate(value) {
   return date;
 }
 
+function parseLocalDateTime(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
+    return null;
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  return date;
+}
+
+function extractDateParts(dateTimeValue) {
+  return {
+    date: dateTimeValue.slice(0, 10),
+    time: dateTimeValue.slice(11, 16)
+  };
+}
+
+function timeToMinutes(value) {
+  if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) {
+    return null;
+  }
+
+  const [hours, minutes] = value.split(":").map(Number);
+  if (
+    !Number.isInteger(hours) ||
+    !Number.isInteger(minutes) ||
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59
+  ) {
+    return null;
+  }
+
+  return hours * 60 + minutes;
+}
+
+function formatTimeLabel(value) {
+  const minutes = timeToMinutes(value);
+  if (minutes === null) {
+    return null;
+  }
+
+  const hours24 = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  const suffix = hours24 >= 12 ? "p.m." : "a.m.";
+  const hours12 = hours24 % 12 || 12;
+  return `${hours12}:${String(mins).padStart(2, "0")} ${suffix}`;
+}
+
 function formatDateTime(value) {
   return new Intl.DateTimeFormat("en-CA", {
     dateStyle: "medium",
@@ -304,7 +358,58 @@ function clearSession(req) {
 }
 
 function businessDaysLabel(days) {
-  return `${days} day${days === 1 ? "" : "s"}`;
+  return `${days} day${Number(days) === 1 ? "" : "s"}`;
+}
+
+function roundTo(value, digits = 2) {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+function requestHoursPerDay(request) {
+  const raw = Number(request?.hoursPerDay);
+  if (Number.isFinite(raw) && raw > 0) {
+    return raw;
+  }
+
+  return HOURS_PER_DAY;
+}
+
+function requestHours(request) {
+  const raw = Number(request?.hours);
+  if (Number.isFinite(raw) && raw > 0) {
+    return raw;
+  }
+
+  return roundTo(requestHoursPerDay(request) * Number(request?.days || 0));
+}
+
+function requestDayUnits(request) {
+  return roundTo(requestHours(request) / HOURS_PER_DAY);
+}
+
+function hoursLabel(hours) {
+  return `${hours} hour${Number(hours) === 1 ? "" : "s"}`;
+}
+
+function requestDurationLabel(request) {
+  return `${businessDaysLabel(request.days)} / ${hoursLabel(requestHours(request))}`;
+}
+
+function requestDailyTimeLabel(request) {
+  if (request?.startTime && request?.endTime) {
+    const start = formatTimeLabel(request.startTime);
+    const end = formatTimeLabel(request.endTime);
+    if (start && end) {
+      return `${start} to ${end}`;
+    }
+  }
+
+  if (requestHoursPerDay(request) === HOURS_PER_DAY) {
+    return "Full day";
+  }
+
+  return `${hoursLabel(requestHoursPerDay(request))} per day`;
 }
 
 function buildBalances(db, userId) {
@@ -318,11 +423,11 @@ function buildBalances(db, userId) {
 
     const approved = relatedRequests
       .filter((request) => request.status === "approved")
-      .reduce((total, request) => total + request.days, 0);
+      .reduce((total, request) => total + requestDayUnits(request), 0);
 
     const pending = relatedRequests
       .filter((request) => request.status === "pending")
-      .reduce((total, request) => total + request.days, 0);
+      .reduce((total, request) => total + requestDayUnits(request), 0);
 
     const limited = Number.isFinite(type.annualAllowanceDays);
     const available = limited
@@ -334,9 +439,9 @@ function buildBalances(db, userId) {
       typeName: type.name,
       accent: type.accent,
       allowance: limited ? type.annualAllowanceDays : null,
-      approved,
-      pending,
-      available,
+      approved: roundTo(approved),
+      pending: roundTo(pending),
+      available: limited ? roundTo(available) : null,
       limited
     };
   });
@@ -356,7 +461,12 @@ function decorateRequest(db, request) {
     typeAccent: type ? type.accent : "#5b6477",
     createdLabel: formatDateTime(request.createdAt),
     decisionLabel: request.decidedAt ? formatDateTime(request.decidedAt) : null,
-    durationLabel: businessDaysLabel(request.days)
+    hoursPerDay: requestHoursPerDay(request),
+    totalHours: requestHours(request),
+    startTime: request.startTime || null,
+    endTime: request.endTime || null,
+    dailyTimeLabel: requestDailyTimeLabel(request),
+    durationLabel: requestDurationLabel(request)
   };
 }
 
@@ -382,15 +492,18 @@ function buildSummary(db, user) {
   const stats = {
     totalRequests: myRequests.length,
     pendingRequests: myRequests.filter((request) => request.status === "pending").length,
-    approvedDays: myRequests
+    approvedHours: myRequests
       .filter((request) => request.status === "approved")
-      .reduce((total, request) => total + request.days, 0),
+      .reduce((total, request) => total + requestHours(request), 0),
     waitingForMe: approvalQueue.length
   };
 
   return {
     balances,
-    stats
+    stats: {
+      ...stats,
+      approvedHours: roundTo(stats.approvedHours)
+    }
   };
 }
 
@@ -452,13 +565,52 @@ function validateRequestCreation(db, actor, payload) {
     return { error: "Please choose a valid time off type." };
   }
 
-  if (!payload.startDate || !payload.endDate) {
+  let startDate = payload.startDate;
+  let endDate = payload.endDate;
+  let startTime = payload.startTime || null;
+  let endTime = payload.endTime || null;
+
+  if (payload.startDateTime || payload.endDateTime) {
+    const startDateTime = parseLocalDateTime(payload.startDateTime);
+    const endDateTime = parseLocalDateTime(payload.endDateTime);
+    if (!startDateTime || !endDateTime) {
+      return { error: "Start and end date/time values are required." };
+    }
+
+    const startParts = extractDateParts(payload.startDateTime);
+    const endParts = extractDateParts(payload.endDateTime);
+    startDate = startParts.date;
+    endDate = endParts.date;
+    startTime = startParts.time;
+    endTime = endParts.time;
+  }
+
+  if (!startDate || !endDate) {
     return { error: "Start and end dates are required." };
   }
 
-  const days = businessDaysBetween(payload.startDate, payload.endDate);
+  const days = businessDaysBetween(startDate, endDate);
   if (days < 1) {
     return { error: "The request must include at least one business day." };
+  }
+
+  let hoursPerDay = Number(payload.hoursPerDay);
+  if (startTime && endTime) {
+    const startMinutes = timeToMinutes(startTime);
+    const endMinutes = timeToMinutes(endTime);
+    if (startMinutes === null || endMinutes === null || endMinutes <= startMinutes) {
+      return {
+        error: "Choose an end time that is later than the start time."
+      };
+    }
+
+    hoursPerDay = roundTo((endMinutes - startMinutes) / 60);
+  }
+
+  if (!Number.isFinite(hoursPerDay) || hoursPerDay <= 0 || hoursPerDay > HOURS_PER_DAY) {
+    return {
+      error: `Hours per day must be greater than 0 and no more than ${HOURS_PER_DAY}.`
+    };
   }
 
   const manager = actor.managerId ? getUser(db, actor.managerId) : null;
@@ -468,7 +620,8 @@ function validateRequestCreation(db, actor, payload) {
 
   const balances = buildBalances(db, actor.id);
   const matchingBalance = balances.find((balance) => balance.typeId === type.id);
-  if (matchingBalance && matchingBalance.limited && days > matchingBalance.available) {
+  const requestedDayUnits = roundTo((days * hoursPerDay) / HOURS_PER_DAY);
+  if (matchingBalance && matchingBalance.limited && requestedDayUnits > matchingBalance.available) {
     return {
       error: `This request exceeds the remaining ${type.name.toLowerCase()} balance.`
     };
@@ -478,7 +631,13 @@ function validateRequestCreation(db, actor, payload) {
     value: {
       actor,
       managerId: manager ? manager.id : actor.id,
-      days
+      startDate,
+      endDate,
+      startTime,
+      endTime,
+      days,
+      hoursPerDay,
+      totalHours: roundTo(days * hoursPerDay)
     }
   };
 }
@@ -489,16 +648,21 @@ function createRequest(db, actor, payload) {
     return validation;
   }
 
-  const { managerId, days } = validation.value;
+  const { managerId, startDate, endDate, startTime, endTime, days, hoursPerDay, totalHours } =
+    validation.value;
   const now = new Date().toISOString();
   const request = {
     id: nextRequestId(db),
     userId: actor.id,
     managerId,
     typeId: payload.typeId,
-    startDate: payload.startDate,
-    endDate: payload.endDate,
+    startDate,
+    endDate,
+    startTime,
+    endTime,
     days,
+    hoursPerDay,
+    hours: totalHours,
     note: typeof payload.note === "string" ? payload.note.trim() : "",
     status: "pending",
     createdAt: now,
