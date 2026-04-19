@@ -168,6 +168,10 @@ function dayHoursLabel(hoursPerDay) {
   return `${value}h`;
 }
 
+function isSickTypeId(typeId) {
+  return typeId === "sick";
+}
+
 function formatDateTimeInput(value) {
   const year = value.getFullYear();
   const month = String(value.getMonth() + 1).padStart(2, "0");
@@ -767,13 +771,18 @@ function RequestForm({ currentUser, requestTypes, onSubmit }) {
   defaultStart.setHours(9, 0, 0, 0);
   const defaultEnd = new Date(defaultStart);
   defaultEnd.setHours(17, 0, 0, 0);
+  const formatDateInput = (value) => value.toISOString().slice(0, 10);
 
   const [form, setForm] = useState({
     typeId: requestTypes[0]?.id || "",
+    startDate: formatDateInput(defaultStart),
+    endDate: formatDateInput(defaultEnd),
     startDateTime: formatDateTimeInput(defaultStart),
     endDateTime: formatDateTimeInput(defaultEnd),
     note: ""
   });
+
+  const isSickLeave = isSickTypeId(form.typeId);
 
   useEffect(() => {
     if (requestTypes.length && !form.typeId) {
@@ -787,6 +796,8 @@ function RequestForm({ currentUser, requestTypes, onSubmit }) {
   const resetForm = () => {
     setForm({
       typeId: requestTypes[0]?.id || "",
+      startDate: formatDateInput(defaultStart),
+      endDate: formatDateInput(defaultEnd),
       startDateTime: formatDateTimeInput(defaultStart),
       endDateTime: formatDateTimeInput(defaultEnd),
       note: ""
@@ -806,7 +817,21 @@ function RequestForm({ currentUser, requestTypes, onSubmit }) {
           className="stack-md"
           onSubmit={(event) => {
             event.preventDefault();
-            onSubmit(form);
+            onSubmit(
+              isSickLeave
+                ? {
+                    typeId: form.typeId,
+                    startDate: form.startDate,
+                    endDate: form.endDate,
+                    note: form.note
+                  }
+                : {
+                    typeId: form.typeId,
+                    startDateTime: form.startDateTime,
+                    endDateTime: form.endDateTime,
+                    note: form.note
+                  }
+            );
             resetForm();
           }}
         >
@@ -835,36 +860,36 @@ function RequestForm({ currentUser, requestTypes, onSubmit }) {
               </Select.Root>
             </div>
             <div className="field">
-              <Text as="label" size="2" weight="medium" htmlFor="startDateTime">
+              <Text as="label" size="2" weight="medium" htmlFor={isSickLeave ? "startDate" : "startDateTime"}>
                 Start
               </Text>
               <TextField.Root
-                id="startDateTime"
-                type="datetime-local"
+                id={isSickLeave ? "startDate" : "startDateTime"}
+                type={isSickLeave ? "date" : "datetime-local"}
                 size="3"
-                value={form.startDateTime}
+                value={isSickLeave ? form.startDate : form.startDateTime}
                 onChange={(event) =>
                   setForm((current) => ({
                     ...current,
-                    startDateTime: event.target.value
+                    [isSickLeave ? "startDate" : "startDateTime"]: event.target.value
                   }))
                 }
                 required
               />
             </div>
             <div className="field">
-              <Text as="label" size="2" weight="medium" htmlFor="endDateTime">
+              <Text as="label" size="2" weight="medium" htmlFor={isSickLeave ? "endDate" : "endDateTime"}>
                 End
               </Text>
               <TextField.Root
-                id="endDateTime"
-                type="datetime-local"
+                id={isSickLeave ? "endDate" : "endDateTime"}
+                type={isSickLeave ? "date" : "datetime-local"}
                 size="3"
-                value={form.endDateTime}
+                value={isSickLeave ? form.endDate : form.endDateTime}
                 onChange={(event) =>
                   setForm((current) => ({
                     ...current,
-                    endDateTime: event.target.value
+                    [isSickLeave ? "endDate" : "endDateTime"]: event.target.value
                   }))
                 }
                 required
@@ -887,7 +912,9 @@ function RequestForm({ currentUser, requestTypes, onSubmit }) {
                 placeholder="Share coverage notes or context."
               />
               <Text size="1" color="gray">
-                Pick the date and time range. Same-day partial time off works here too.
+                {isSickLeave
+                  ? "Sick leave is tracked as full days."
+                  : "Pick the date and time range. Same-day partial time off works here too."}
               </Text>
             </div>
           </div>
@@ -1005,9 +1032,11 @@ function RequestList({ title, requests, emptyLabel, withDecision, onDecision, cu
                     <Text size="1" color="gray">
                       Submitted {request.createdLabel}
                     </Text>
-                    <Text size="1" color="gray">
-                      {request.dailyTimeLabel}
-                    </Text>
+                    {request.dailyTimeLabel ? (
+                      <Text size="1" color="gray">
+                        {request.dailyTimeLabel}
+                      </Text>
+                    ) : null}
                     {!withDecision ? (
                       <Text size="1" color="gray">
                         Approver: {request.managerName}
@@ -1163,7 +1192,9 @@ function TeamTimeline({ requests, currentYear }) {
                       <div key={`${request.id}-${day}`} className="timeline-day-item">
                         <CalendarIcon />
                         <Text size="1">
-                          {formatBusinessDayLabel(day)} / {dayHoursLabel(request.hoursPerDay)} / {request.dailyTimeLabel}
+                          {request.dailyTimeLabel
+                            ? `${formatBusinessDayLabel(day)} / ${dayHoursLabel(request.hoursPerDay)} / ${request.dailyTimeLabel}`
+                            : formatBusinessDayLabel(day)}
                         </Text>
                       </div>
                     ))}

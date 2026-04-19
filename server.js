@@ -276,6 +276,10 @@ function getRequestType(db, typeId) {
   return db.requestTypes.find((type) => type.id === typeId) || null;
 }
 
+function isSickTypeId(typeId) {
+  return typeId === "sick";
+}
+
 function nextUserId(db) {
   const numericIds = db.users
     .map((user) => Number(String(user.id).replace(/\D/g, "")))
@@ -393,10 +397,18 @@ function hoursLabel(hours) {
 }
 
 function requestDurationLabel(request) {
+  if (isSickTypeId(request?.typeId)) {
+    return businessDaysLabel(request.days);
+  }
+
   return `${businessDaysLabel(request.days)} / ${hoursLabel(requestHours(request))}`;
 }
 
 function requestDailyTimeLabel(request) {
+  if (isSickTypeId(request?.typeId)) {
+    return null;
+  }
+
   if (request?.startTime && request?.endTime) {
     const start = formatTimeLabel(request.startTime);
     const end = formatTimeLabel(request.endTime);
@@ -569,8 +581,9 @@ function validateRequestCreation(db, actor, payload) {
   let endDate = payload.endDate;
   let startTime = payload.startTime || null;
   let endTime = payload.endTime || null;
+  const usesTimeRange = !isSickTypeId(type.id);
 
-  if (payload.startDateTime || payload.endDateTime) {
+  if (usesTimeRange && (payload.startDateTime || payload.endDateTime)) {
     const startDateTime = parseLocalDateTime(payload.startDateTime);
     const endDateTime = parseLocalDateTime(payload.endDateTime);
     if (!startDateTime || !endDateTime) {
@@ -595,7 +608,7 @@ function validateRequestCreation(db, actor, payload) {
   }
 
   let hoursPerDay = Number(payload.hoursPerDay);
-  if (startTime && endTime) {
+  if (usesTimeRange && startTime && endTime) {
     const startMinutes = timeToMinutes(startTime);
     const endMinutes = timeToMinutes(endTime);
     if (startMinutes === null || endMinutes === null || endMinutes <= startMinutes) {
@@ -605,6 +618,12 @@ function validateRequestCreation(db, actor, payload) {
     }
 
     hoursPerDay = roundTo((endMinutes - startMinutes) / 60);
+  }
+
+  if (!usesTimeRange) {
+    startTime = null;
+    endTime = null;
+    hoursPerDay = HOURS_PER_DAY;
   }
 
   if (!Number.isFinite(hoursPerDay) || hoursPerDay <= 0 || hoursPerDay > HOURS_PER_DAY) {
