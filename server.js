@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 
 const PORT = process.env.PORT || 3000;
+const HOST = "0.0.0.0";
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, "data");
 const SEED_PATH = path.join(DATA_DIR, "seed.json");
@@ -940,6 +941,6 @@ const server = http.createServer(async (req, res) => {
 
 ensureDatabase();
 
-server.listen(PORT, () => {
-  console.log(`TimeOff Portal is running at http://localhost:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`TimeOff Portal is running on ${HOST}:${PORT}`);
 });
