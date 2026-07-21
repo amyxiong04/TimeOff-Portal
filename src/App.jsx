@@ -7,6 +7,7 @@ import {
   PersonIcon,
   RocketIcon
 } from "@radix-ui/react-icons";
+import clockLogoUrl from "./assets/clock-logo.png";
 import {
   Badge,
   Button,
@@ -781,6 +782,7 @@ function RequestForm({ currentUser, requestTypes, onSubmit }) {
     endDateTime: formatDateTimeInput(defaultEnd),
     note: ""
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isSickLeave = isSickTypeId(form.typeId);
 
@@ -815,24 +817,34 @@ function RequestForm({ currentUser, requestTypes, onSubmit }) {
         </Flex>
         <form
           className="stack-md"
-          onSubmit={(event) => {
+          onSubmit={async (event) => {
             event.preventDefault();
-            onSubmit(
-              isSickLeave
-                ? {
-                    typeId: form.typeId,
-                    startDate: form.startDate,
-                    endDate: form.endDate,
-                    note: form.note
-                  }
-                : {
-                    typeId: form.typeId,
-                    startDateTime: form.startDateTime,
-                    endDateTime: form.endDateTime,
-                    note: form.note
-                  }
-            );
-            resetForm();
+
+            if (isSubmitting) {
+              return;
+            }
+
+            setIsSubmitting(true);
+            try {
+              await onSubmit(
+                isSickLeave
+                  ? {
+                      typeId: form.typeId,
+                      startDate: form.startDate,
+                      endDate: form.endDate,
+                      note: form.note
+                    }
+                  : {
+                      typeId: form.typeId,
+                      startDateTime: form.startDateTime,
+                      endDateTime: form.endDateTime,
+                      note: form.note
+                    }
+              );
+              resetForm();
+            } finally {
+              setIsSubmitting(false);
+            }
           }}
         >
           <div className="field-grid">
@@ -919,8 +931,10 @@ function RequestForm({ currentUser, requestTypes, onSubmit }) {
             </div>
           </div>
           <Flex gap="2" wrap="wrap">
-            <Button type="submit">Submit request</Button>
-            <Button type="button" variant="soft" color="gray" onClick={resetForm}>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Submitting..." : "Submit request"}
+            </Button>
+            <Button type="button" variant="soft" color="gray" onClick={resetForm} disabled={isSubmitting}>
               Clear
             </Button>
           </Flex>
@@ -1009,21 +1023,26 @@ function RequestList({ title, requests, emptyLabel, withDecision, onDecision, cu
                         {withDecision ? `${request.employeeName} / ${request.typeName}` : request.typeName}
                       </Text>
                       <Text as="div" size="2" color="gray">
-                        {formatWindow(request.startDate, request.endDate)} / {request.durationLabel}
+                        {formatWindow(request.startDate, request.endDate)}
                       </Text>
                     </div>
-                    <Badge
-                      color={
-                        request.status === "approved"
-                          ? "green"
-                          : request.status === "denied"
-                            ? "red"
-                            : "blue"
-                      }
-                      variant="soft"
-                    >
-                      {request.status}
-                    </Badge>
+                    <Flex gap="2" wrap="wrap" justify="end">
+                      <Badge color="green" variant="soft">
+                        {formatHours(request.totalHours)}
+                      </Badge>
+                      <Badge
+                        color={
+                          request.status === "approved"
+                            ? "gray"
+                            : request.status === "denied"
+                              ? "red"
+                              : "blue"
+                        }
+                        variant="soft"
+                      >
+                        {request.status}
+                      </Badge>
+                    </Flex>
                   </Flex>
                   <Text size="2" color="gray">
                     {request.note || (withDecision ? "No note provided." : "No note added.")}
@@ -1184,7 +1203,7 @@ function TeamTimeline({ requests, currentYear }) {
                       </Text>
                     </div>
                     <Badge color="green" variant="soft">
-                      {request.durationLabel}
+                      {formatHours(request.totalHours)}
                     </Badge>
                   </Flex>
                   <div className="timeline-day-list">
@@ -1193,7 +1212,7 @@ function TeamTimeline({ requests, currentYear }) {
                         <CalendarIcon />
                         <Text size="1">
                           {request.dailyTimeLabel
-                            ? `${formatBusinessDayLabel(day)} / ${dayHoursLabel(request.hoursPerDay)} / ${request.dailyTimeLabel}`
+                            ? `${formatBusinessDayLabel(day)} / ${request.dailyTimeLabel}`
                             : formatBusinessDayLabel(day)}
                         </Text>
                       </div>
@@ -1265,6 +1284,18 @@ export default function App() {
           },
     [bootstrap]
   );
+
+  useEffect(() => {
+    const existingIcon = document.querySelector("link[rel='icon']");
+    const icon = existingIcon || document.createElement("link");
+    icon.rel = "icon";
+    icon.type = "image/png";
+    icon.href = clockLogoUrl;
+
+    if (!existingIcon) {
+      document.head.appendChild(icon);
+    }
+  }, []);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -1448,7 +1479,7 @@ export default function App() {
           <Flex direction="column" gap="4">
             <Flex justify="between" align="center" wrap="wrap" gap="3">
               <button className="brand-button" type="button" onClick={() => navigate(ROUTES.home)}>
-                <span className="brand-mark">T</span>
+                <img className="brand-mark" src={clockLogoUrl} alt="TimeOff Portal logo" />
                 <span className="brand-copy">
                   <span className="brand-name">TimeOff Portal</span>
                   <span className="brand-tag">Requests, approvals, and balances</span>
