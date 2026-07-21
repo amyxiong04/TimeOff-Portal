@@ -772,10 +772,12 @@ function decideRequest(db, actor, requestId, payload) {
 
 function serveStaticFile(res, requestPath) {
   const targetPath = APP_ROUTES.has(requestPath) ? "/index.html" : requestPath;
-  const normalizedPath = path.normalize(targetPath).replace(/^(\.\.[/\\])+/, "");
-  const filePath = path.join(PUBLIC_DIR, normalizedPath);
+  const relativePath = decodeURIComponent(targetPath)
+    .replace(/^[/\\]+/, "")
+    .replace(/^(\.\.[/\\])+/, "");
+  const filePath = path.resolve(PUBLIC_DIR, relativePath);
 
-  if (!filePath.startsWith(PUBLIC_DIR)) {
+  if (!filePath.startsWith(`${PUBLIC_DIR}${path.sep}`) && filePath !== PUBLIC_DIR) {
     sendError(res, 403, "Forbidden.", "FORBIDDEN");
     return;
   }
