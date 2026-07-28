@@ -291,7 +291,7 @@ function HighlightPill({ icon, label, value }) {
 
 function TopNav({ currentUser, route, navigate, onLogout }) {
   return (
-    <Flex align="center" gap="2" wrap="wrap">
+    <Flex align="center" gap="2" wrap="wrap" className="top-nav">
       {!currentUser ? (
         route === ROUTES.login || route === ROUTES.signup ? (
           <Button variant="ghost" color="gray" onClick={() => navigate(ROUTES.home)}>
@@ -1239,11 +1239,11 @@ function Dashboard({ bootstrap, onRequestSubmit }) {
 
   return (
     <>
-      <div className="dashboard-grid">
+      <div className="dashboard-grid dashboard-grid-summary">
         <Stats summary={currentUser.summary} />
         <Balances balances={currentUser.summary.balances} />
       </div>
-      <div className="dashboard-grid">
+      <div className="dashboard-grid dashboard-grid-workflow">
         <RequestForm
           currentUser={currentUser}
           requestTypes={bootstrap.requestTypes}
@@ -1477,7 +1477,7 @@ export default function App() {
       <Flex direction="column" gap="5">
         <Card size="3">
           <Flex direction="column" gap="4">
-            <Flex justify="between" align="center" wrap="wrap" gap="3">
+            <Flex justify="between" align="center" wrap="wrap" gap="3" className="app-header">
               <button className="brand-button" type="button" onClick={() => navigate(ROUTES.home)}>
                 <img className="brand-mark" src={clockLogoUrl} alt="TimeOff Portal logo" />
                 <span className="brand-copy">
